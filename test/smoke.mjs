@@ -38,7 +38,8 @@ let data = await res.json();
 ok('katalog ma 13 produktów', data.products.length === 13);
 ok('ceny w groszach, najtańsza 1108', Math.min(...data.products.map((p) => p.price_grosze)) === 1108);
 ok('katalog bez źródła i linków', !JSON.stringify(data).toLowerCase().includes('temu')
-  && !JSON.stringify(data).includes('http'));
+  && !JSON.stringify(data).includes('http')
+  && !JSON.stringify(data).includes('sourceUrl'));
 ok('kategorie obecne', data.categories.includes('Klocki'));
 
 res = await app(req('/api/products?q=gniotek'));
@@ -55,6 +56,8 @@ data = await res.json();
 ok('zamówienie przyjęte (201)', res.status === 201);
 ok('numer zamówienia TAN-XXXXXX', /^TAN-[A-Z2-9]{6}$/.test(data.number));
 ok('suma liczona serwerowo', data.total_grosze === 14404);
+ok('potwierdzenie zamówienia bez źródła i linków', !JSON.stringify(data).toLowerCase().includes('temu')
+  && !JSON.stringify(data).includes('sourceUrl'));
 ok('dane do płatności po zamówieniu', data.payment.account === 'PL00 1234 5678'
   && data.payment.blik_phone === '600100200'
   && data.payment.title === 'Zamówienie ' + data.number
@@ -85,6 +88,13 @@ ok('panel z kodem 200', res.status === 200);
 ok('zamówienie zapisane w bazie', data.orders.length === 1 && data.orders[0].customer_name === 'Jan Testowy');
 ok('marża zamówienia 30 gr', data.orders[0].margin_grosze === 30);
 ok('suma marży w panelu', data.summary.margin_grosze === 30 && data.summary.items_count === 3);
+ok('panel właściciela ma linki źródłowe przy pozycjach',
+  data.orders[0].items.every((i) => /^https:\/\/www\.temu\.com\/pl\/goods\.html\?goods_id=\d+$/.test(i.sourceUrl || ''))
+  && data.orders[0].items[0].source_label === 'Kup na Temu');
+ok('powiadomienie właściciela ma numer, kwoty i linki',
+  data.orders[0].owner_notification.includes(data.orders[0].number)
+  && data.orders[0].owner_notification.includes('144,04 zł')
+  && data.orders[0].owner_notification.includes('Kup na Temu: https://www.temu.com/pl/goods.html?goods_id='));
 
 // --- Aplikacja bez danych do płatności i bez kodu właściciela ---
 _resetRateLimits();
