@@ -1,0 +1,24 @@
+{
+  "name": "taniocha",
+  "version": "1.0.0",
+  "description": "Taniocha — sklep z zabawkami (Netlify + Neon, 0 zł)",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node test/smoke.mjs && node test/netlify.mjs",
+    "start": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "private": "true",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  }
+}

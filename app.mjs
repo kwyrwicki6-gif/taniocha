@@ -1,0 +1,193 @@
+// API Taniochy — handler w stylu fetch (Request -> Response), wspólny dla
+// Netlify Functions i lokalnego serwera. Baza wstrzykiwana jako query().
+import { PRODUCTS, CATEGORIES, productById } from './catalog.mjs';
+
+const SECURITY_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+};
+
+function json(status, body) {
+  return new Response(JSON.stringify(body), { status, headers: SECURITY_HEADERS });
+}
+
+// Prosty rate limit w pamięci (per instancja funkcji / proces).
+const buckets = new Map();
+function rateLimited(key, limit, windowMs) {
+  const now = Date.now();
+  const arr = (buckets.get(key) || []).filter((t) => now - t < windowMs);
+  arr.push(now);
+  buckets.set(key, arr);
+  return arr.length > limit;
+}
+export function _resetRateLimits() { buckets.clear(); }
+
+function clientIp(request) {
+  return (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+}
+
+function timingSafeEqual(a, b) {
+  const enc = new TextEncoder();
+  const ba = enc.encode(String(a));
+  const bb = enc.encode(String(b));
+  let diff = ba.length ^ bb.length;
+  const len = Math.max(ba.length, bb.length);
+  for (let i = 0; i < len; i++) diff |= (ba[i] || 0) ^ (bb[i] || 0);
+  return diff === 0;
+}
+
+const ORDER_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function orderNumber() {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return 'TAN-' + [...bytes].map((b) => ORDER_ALPHABET[b % ORDER_ALPHABET.length]).join('');
+}
+
+function clean(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function validateOrder(body) {
+  const errors = [];
+  const c = body && typeof body === 'object' ? body : {};
+  const customer = {
+    name: clean(c.customer?.name, 80),
+    phone: clean(c.customer?.phone, 20),
+    email: clean(c.customer?.email, 120),
+    address: clean(c.customer?.address, 160),
+    city: clean(c.customer?.city, 80),
+    postal_code: clean(c.customer?.postal_code, 10),
+  };
+  const note = clean(c.note, 500);
+  if (customer.name.length < 3) errors.push('Podaj imię i nazwisko.');
+  if (!/^[+\d][\d\s-]{6,18}$/.test(customer.phone)) errors.push('Podaj poprawny numer telefonu.');
+  if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) errors.push('Podaj poprawny adres e-mail.');
+  if (customer.address.length < 5) errors.push('Podaj adres dostawy.');
+  if (customer.city.length < 2) errors.push('Podaj miejscowość.');
+  if (!/^\d{2}-\d{3}$/.test(customer.postal_code)) errors.push('Podaj kod pocztowy w formacie 00-000.');
+  if (c.accept_terms !== true) errors.push('Zaakceptuj regulamin i politykę prywatności.');
+
+  const rawItems = Array.isArray(c.items) ? c.items : [];
+  if (rawItems.length === 0 || rawItems.length > 50) errors.push('Koszyk jest pusty albo za duży.');
+  const items = [];
+  let total = 0;
+  for (const raw of rawItems) {
+    const product = productById.get(raw?.id);
+    const qty = Number(raw?.qty);
+    if (!product) { errors.push('W koszyku jest nieznany produkt.'); break; }
+    if (!Number.isInteger(qty) || qty < 1 || qty > 20) { errors.push('Nieprawidłowa liczba sztuk.'); break; }
+    items.push({ id: product.id, name: product.name, qty, price_grosze: product.price_grosze });
+    total += product.price_grosze * qty;
+  }
+  return { errors, customer, note, items, total_grosze: total };
+}
+
+// payment: { account, recipient, blikPhone } wyłącznie ze zmiennych
+// środowiskowych (PAYMENT_ACCOUNT, PAYMENT_RECIPIENT, PAYMENT_BLIK_PHONE).
+// Klient płaci pełną cenę na konto sprzedawcy; marża 0,10 zł/szt. zostaje
+// u sprzedawcy po opłaceniu kosztu produktu. Dane do płatności pokazujemy
+// dopiero w odpowiedzi na złożone zamówienie, nigdy w katalogu.
+export function createApp({ query, ownerCode, payment = {} }) {
+  const paymentInfo = (number, total_grosze) => {
+    const account = clean(payment.account, 40);
+    const recipient = clean(payment.recipient, 120);
+    const blikPhone = clean(payment.blikPhone, 20);
+    if (!account && !blikPhone) {
+      return {
+        payment: null,
+        payment_note: 'Dane do płatności zostaną potwierdzone przez sprzedawcę przed płatnością.',
+      };
+    }
+    return {
+      payment: {
+        recipient: recipient || null,
+        account: account || null,
+        blik_phone: blikPhone || null,
+        title: 'Zamówienie ' + number,
+        amount_grosze: total_grosze,
+      },
+      payment_note: 'Zapłać przelewem lub BLIK-iem na dane poniżej, w tytule podaj numer zamówienia. '
+        + 'Ostateczna cena i dostawa zostaną potwierdzone przez sprzedawcę przed wysyłką.',
+    };
+  };
+  return async function handle(request) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    try {
+      if (request.method === 'GET' && path === '/api/health') {
+        return json(200, { ok: true });
+      }
+
+      if (request.method === 'GET' && path === '/api/products') {
+        const q = (url.searchParams.get('q') || '').toLowerCase();
+        const category = url.searchParams.get('category') || '';
+        const products = PRODUCTS.filter((p) =>
+          (!category || p.category === category) &&
+          (!q || p.name.toLowerCase().includes(q)));
+        return json(200, { products, categories: CATEGORIES });
+      }
+
+      if (request.method === 'POST' && path === '/api/orders') {
+        if (rateLimited('order:' + clientIp(request), 10, 60 * 60 * 1000)) {
+          return json(429, { error: 'Za dużo zamówień. Spróbuj ponownie za godzinę.' });
+        }
+        const text = await request.text();
+        if (text.length > 20000) return json(413, { error: 'Zamówienie jest za duże.' });
+        let body;
+        try { body = JSON.parse(text); } catch { return json(400, { error: 'Nieprawidłowe dane zamówienia.' }); }
+        // Honeypot: pole ukryte przed ludźmi; boty je wypełniają.
+        if (clean(body?.website, 100)) return json(400, { error: 'Nieprawidłowe dane zamówienia.' });
+
+        const { errors, customer, note, items, total_grosze } = validateOrder(body);
+        if (errors.length) return json(422, { error: errors[0], errors });
+
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const number = orderNumber();
+          try {
+            await query(
+              `INSERT INTO orders (number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+              [number, customer.name, customer.phone, customer.email, customer.address,
+               customer.city, customer.postal_code, note, JSON.stringify(items), total_grosze],
+            );
+            return json(201, { number, total_grosze, status: 'nowe', ...paymentInfo(number, total_grosze) });
+          } catch (err) {
+            if (!/unique|duplicate/i.test(String(err?.message || err)) || attempt === 4) throw err;
+          }
+        }
+      }
+
+      if (request.method === 'GET' && path === '/api/owner/orders') {
+        if (!ownerCode) return json(503, { error: 'Panel właściciela nie jest skonfigurowany.' });
+        if (rateLimited('owner:' + clientIp(request), 20, 15 * 60 * 1000)) {
+          return json(429, { error: 'Za dużo prób. Spróbuj ponownie za 15 minut.' });
+        }
+        const given = request.headers.get('x-owner-code') || '';
+        if (!timingSafeEqual(given, ownerCode)) return json(401, { error: 'Nieprawidłowy kod właściciela.' });
+        const rows = await query(
+          'SELECT number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze, status, created_at FROM orders ORDER BY id DESC LIMIT 200',
+        );
+        let itemsCount = 0;
+        const orders = rows.map((r) => {
+          const items = JSON.parse(r.items);
+          const count = items.reduce((sum, i) => sum + i.qty, 0);
+          itemsCount += count;
+          // Marża: 0,10 zł (10 groszy) za każdą sztukę.
+          return { ...r, items, items_count: count, margin_grosze: count * 10 };
+        });
+        return json(200, {
+          orders,
+          summary: { orders_count: orders.length, items_count: itemsCount, margin_grosze: itemsCount * 10 },
+        });
+      }
+
+      return json(404, { error: 'Nie znaleziono.' });
+    } catch (err) {
+      console.error('Błąd API:', err && err.message ? err.message : err);
+      return json(500, { error: 'Błąd serwera. Spróbuj ponownie.' });
+    }
+  };
+}
