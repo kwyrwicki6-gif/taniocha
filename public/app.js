@@ -166,10 +166,29 @@ $('#owner-form').addEventListener('submit', async (event) => {
           <strong>${esc(o.number)}</strong> · ${esc(o.created_at)} · ${esc(o.status)}<br>
           ${esc(o.customer_name)}, tel. ${esc(o.phone)}${o.email ? ', ' + esc(o.email) : ''}<br>
           ${esc(o.address)}, ${esc(o.postal_code)} ${esc(o.city)}<br>
-          ${o.items.map((i) => `${esc(i.name)} × ${i.qty}`).join('; ')}<br>
+          ${o.items.map((i) => `${esc(i.name)} × ${i.qty} (${zl(i.price_grosze * i.qty)})`
+            + (i.sourceUrl
+              ? ` — <a href="${esc(i.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(i.source_label || 'Kup produkt')}</a>`
+              : ' — brak linku źródłowego')).join('<br>')}<br>
           Razem: <strong>${zl(o.total_grosze)}</strong>, marża: ${zl(o.margin_grosze)}
           ${o.note ? '<br>Uwagi: ' + esc(o.note) : ''}
+          <br><label>Powiadomienie o zamówieniu do skopiowania
+            <textarea readonly rows="8" style="width:100%">${esc(o.owner_notification || '')}</textarea>
+          </label>
+          <button type="button" data-copy-notification>Kopiuj powiadomienie</button>
         </div>`).join('');
+    document.querySelectorAll('[data-copy-notification]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = btn.parentElement.querySelector('textarea').value;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Skopiowano';
+        } catch {
+          btn.parentElement.querySelector('textarea').select();
+          btn.textContent = 'Zaznaczono — skopiuj ręcznie';
+        }
+      });
+    });
   } catch (err) {
     $('#owner-error').textContent = err.message;
   }
