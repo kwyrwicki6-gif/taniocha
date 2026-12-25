@@ -1,6 +1,12 @@
 // API Taniochy — handler w stylu fetch (Request -> Response), wspólny dla
 // Netlify Functions i lokalnego serwera. Baza wstrzykiwana jako query().
-import { PRODUCTS, CATEGORIES, productById } from './catalog.mjs';
+import { PRODUCTS, CATEGORIES, productById, DELIVERY } from './catalog.mjs';
+
+export const PAYMENT_METHODS = {
+  blik: 'BLIK',
+  cod: 'Za pobraniem',
+  transfer: 'Przelew',
+};
 
 const SECURITY_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -62,6 +68,8 @@ function validateOrder(body) {
     postal_code: clean(c.customer?.postal_code, 10),
   };
   const note = clean(c.note, 500);
+  const payment_method = clean(c.payment_method, 20) || 'blik';
+  if (!PAYMENT_METHODS[payment_method]) errors.push('Wybierz metodę płatności: BLIK, za pobraniem albo przelew.');
   if (customer.name.length < 3) errors.push('Podaj imię i nazwisko.');
   if (!/^[+\d][\d\s-]{6,18}$/.test(customer.phone)) errors.push('Podaj poprawny numer telefonu.');
   if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) errors.push('Podaj poprawny adres e-mail.');
@@ -87,7 +95,7 @@ function validateOrder(body) {
     });
     total += product.price_grosze * qty;
   }
-  return { errors, customer, note, items, total_grosze: total };
+  return { errors, customer, note, items, total_grosze: total, payment_method };
 }
 
 // payment: { account, recipient, blikPhone } wyłącznie ze zmiennych
@@ -96,26 +104,48 @@ function validateOrder(body) {
 // u sprzedawcy po opłaceniu kosztu produktu. Dane do płatności pokazujemy
 // dopiero w odpowiedzi na złożone zamówienie, nigdy w katalogu.
 export function createApp({ query, ownerCode, payment = {} }) {
-  const paymentInfo = (number, total_grosze) => {
+  const paymentInfo = (number, total_grosze, method) => {
     const account = clean(payment.account, 40);
     const recipient = clean(payment.recipient, 120);
     const blikPhone = clean(payment.blikPhone, 20);
+    const base = { method, method_label: PAYMENT_METHODS[method], delivery: DELIVERY };
+    if (method === 'cod') {
+      return {
+        ...base,
+        payment: { method, method_label: PAYMENT_METHODS[method], amount_grosze: total_grosze, title: 'Zamówienie ' + number },
+        payment_note: 'Płacisz za pobraniem przy odbiorze przesyłki. Ostateczny koszt dostawy '
+          + 'potwierdzi sprzedawca przed wysyłką. Przewidywana dostawa: ' + DELIVERY.label + '.',
+      };
+    }
+    if (method === 'blik' && !blikPhone) {
+      return {
+        ...base, payment: null,
+        payment_note: 'Wybrałeś płatność BLIK. Dane do płatności BLIK zostaną potwierdzone przez sprzedawcę przed płatnością. '
+          + 'Przewidywana dostawa: ' + DELIVERY.label + '.',
+      };
+    }
     if (!account && !blikPhone) {
       return {
-        payment: null,
-        payment_note: 'Dane do płatności zostaną potwierdzone przez sprzedawcę przed płatnością.',
+        ...base, payment: null,
+        payment_note: 'Dane do płatności zostaną potwierdzone przez sprzedawcę przed płatnością. '
+          + 'Przewidywana dostawa: ' + DELIVERY.label + '.',
       };
     }
     return {
+      ...base,
       payment: {
+        method, method_label: PAYMENT_METHODS[method],
         recipient: recipient || null,
-        account: account || null,
-        blik_phone: blikPhone || null,
+        account: method === 'transfer' ? (account || null) : null,
+        blik_phone: method === 'blik' ? (blikPhone || null) : null,
         title: 'Zamówienie ' + number,
         amount_grosze: total_grosze,
       },
-      payment_note: 'Zapłać przelewem lub BLIK-iem na dane poniżej, w tytule podaj numer zamówienia. '
-        + 'Ostateczna cena i dostawa zostaną potwierdzone przez sprzedawcę przed wysyłką.',
+      payment_note: (method === 'blik'
+        ? 'Zapłać BLIK-iem na numer telefonu poniżej (BLIK na telefon albo kod BLIK po potwierdzeniu ze sprzedawcą), w tytule/opisie podaj numer zamówienia. '
+        : 'Zapłać przelewem na dane poniżej, w tytule podaj numer zamówienia. ')
+        + 'Ostateczna cena i dostawa zostaną potwierdzone przez sprzedawcę przed wysyłką. '
+        + 'Przewidywana dostawa: ' + DELIVERY.label + '.',
     };
   };
   return async function handle(request) {
@@ -133,8 +163,13 @@ export function createApp({ query, ownerCode, payment = {} }) {
           (!category || p.category === category) &&
           (!q || p.name.toLowerCase().includes(q)))
           // Publiczne API nigdy nie zwraca sourceUrl ani źródła.
-          .map((p) => ({ id: p.id, name: p.name, category: p.category, price_grosze: p.price_grosze }));
-        return json(200, { products, categories: CATEGORIES });
+          .map((p) => ({
+            id: p.id, name: p.name, category: p.category, price_grosze: p.price_grosze,
+            image_url: p.imageUrl || null,
+            delivery_days_min: DELIVERY.days_min, delivery_days_max: DELIVERY.days_max,
+            delivery_label: DELIVERY.label,
+          }));
+        return json(200, { products, categories: CATEGORIES, delivery: DELIVERY });
       }
 
       if (request.method === 'POST' && path === '/api/orders') {
@@ -148,19 +183,19 @@ export function createApp({ query, ownerCode, payment = {} }) {
         // Honeypot: pole ukryte przed ludźmi; boty je wypełniają.
         if (clean(body?.website, 100)) return json(400, { error: 'Nieprawidłowe dane zamówienia.' });
 
-        const { errors, customer, note, items, total_grosze } = validateOrder(body);
+        const { errors, customer, note, items, total_grosze, payment_method } = validateOrder(body);
         if (errors.length) return json(422, { error: errors[0], errors });
 
         for (let attempt = 0; attempt < 5; attempt++) {
           const number = orderNumber();
           try {
             await query(
-              `INSERT INTO orders (number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+              `INSERT INTO orders (number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze, payment_method)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
               [number, customer.name, customer.phone, customer.email, customer.address,
-               customer.city, customer.postal_code, note, JSON.stringify(items), total_grosze],
+               customer.city, customer.postal_code, note, JSON.stringify(items), total_grosze, payment_method],
             );
-            return json(201, { number, total_grosze, status: 'nowe', ...paymentInfo(number, total_grosze) });
+            return json(201, { number, total_grosze, status: 'nowe', ...paymentInfo(number, total_grosze, payment_method) });
           } catch (err) {
             if (!/unique|duplicate/i.test(String(err?.message || err)) || attempt === 4) throw err;
           }
@@ -175,7 +210,7 @@ export function createApp({ query, ownerCode, payment = {} }) {
         const given = request.headers.get('x-owner-code') || '';
         if (!timingSafeEqual(given, ownerCode)) return json(401, { error: 'Nieprawidłowy kod właściciela.' });
         const rows = await query(
-          'SELECT number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze, status, created_at FROM orders ORDER BY id DESC LIMIT 200',
+          'SELECT number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze, payment_method, status, created_at FROM orders ORDER BY id DESC LIMIT 200',
         );
         const zl = (g) => (g / 100).toFixed(2).replace('.', ',') + ' zł';
         let itemsCount = 0;
@@ -197,10 +232,13 @@ export function createApp({ query, ownerCode, payment = {} }) {
               '- ' + i.name + ' × ' + i.qty + ' = ' + zl(i.price_grosze * i.qty)
               + (i.sourceUrl ? '\n  Kup na Temu: ' + i.sourceUrl : '\n  Brak linku źródłowego')),
             'Razem: ' + zl(r.total_grosze) + ', marża: ' + zl(count * 10),
+            'Płatność: ' + (PAYMENT_METHODS[r.payment_method] || r.payment_method || 'nie podano'),
+            'Przewidywana dostawa: ' + DELIVERY.label,
           ].join('\n');
           // Marża: 0,10 zł (10 groszy) za każdą sztukę.
           return {
-            ...r, items, items_count: count, margin_grosze: count * 10,
+            ...r, payment_method_label: PAYMENT_METHODS[r.payment_method] || r.payment_method || null,
+            items, items_count: count, margin_grosze: count * 10,
             owner_notification: notification,
           };
         });
