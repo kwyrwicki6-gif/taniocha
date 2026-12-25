@@ -79,7 +79,12 @@ function validateOrder(body) {
     const qty = Number(raw?.qty);
     if (!product) { errors.push('W koszyku jest nieznany produkt.'); break; }
     if (!Number.isInteger(qty) || qty < 1 || qty > 20) { errors.push('Nieprawidłowa liczba sztuk.'); break; }
-    items.push({ id: product.id, name: product.name, qty, price_grosze: product.price_grosze });
+    // Snapshot pozycji zamówienia zawiera sourceUrl wyłącznie dla właściciela;
+    // odpowiedź do klienta go nie zwraca.
+    items.push({
+      id: product.id, name: product.name, qty,
+      price_grosze: product.price_grosze, sourceUrl: product.sourceUrl || null,
+    });
     total += product.price_grosze * qty;
   }
   return { errors, customer, note, items, total_grosze: total };
@@ -126,7 +131,9 @@ export function createApp({ query, ownerCode, payment = {} }) {
         const category = url.searchParams.get('category') || '';
         const products = PRODUCTS.filter((p) =>
           (!category || p.category === category) &&
-          (!q || p.name.toLowerCase().includes(q)));
+          (!q || p.name.toLowerCase().includes(q)))
+          // Publiczne API nigdy nie zwraca sourceUrl ani źródła.
+          .map((p) => ({ id: p.id, name: p.name, category: p.category, price_grosze: p.price_grosze }));
         return json(200, { products, categories: CATEGORIES });
       }
 
@@ -170,13 +177,32 @@ export function createApp({ query, ownerCode, payment = {} }) {
         const rows = await query(
           'SELECT number, customer_name, phone, email, address, city, postal_code, note, items, total_grosze, status, created_at FROM orders ORDER BY id DESC LIMIT 200',
         );
+        const zl = (g) => (g / 100).toFixed(2).replace('.', ',') + ' zł';
         let itemsCount = 0;
         const orders = rows.map((r) => {
-          const items = JSON.parse(r.items);
+          // Starsze zamówienia bez snapshotu linku uzupełniamy z katalogu po id.
+          const items = JSON.parse(r.items).map((i) => ({
+            ...i,
+            sourceUrl: i.sourceUrl || productById.get(i.id)?.sourceUrl || null,
+            source_label: 'Kup na Temu',
+          }));
           const count = items.reduce((sum, i) => sum + i.qty, 0);
           itemsCount += count;
+          const notification = [
+            'Nowe zamówienie Taniocha: ' + r.number,
+            'Klient: ' + r.customer_name + ', tel. ' + r.phone,
+            'Adres: ' + r.address + ', ' + r.postal_code + ' ' + r.city,
+            'Produkty:',
+            ...items.map((i) =>
+              '- ' + i.name + ' × ' + i.qty + ' = ' + zl(i.price_grosze * i.qty)
+              + (i.sourceUrl ? '\n  Kup na Temu: ' + i.sourceUrl : '\n  Brak linku źródłowego')),
+            'Razem: ' + zl(r.total_grosze) + ', marża: ' + zl(count * 10),
+          ].join('\n');
           // Marża: 0,10 zł (10 groszy) za każdą sztukę.
-          return { ...r, items, items_count: count, margin_grosze: count * 10 };
+          return {
+            ...r, items, items_count: count, margin_grosze: count * 10,
+            owner_notification: notification,
+          };
         });
         return json(200, {
           orders,
