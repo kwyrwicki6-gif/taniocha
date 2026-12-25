@@ -43,3 +43,10 @@ form input, form textarea { display: block; width: 100%; margin-top: 4px; paddin
 .order { border-top: 1px solid #f5e8d8; padding: 10px 0; font-size: 14px; }
 .footer { color: #718096; font-size: 13px; padding-top: 10px; padding-bottom: 28px; }
 a { color: #c65300; }
+
+.product-img { width: 100%; height: 180px; object-fit: cover; border-radius: 10px; background: #fff3e4; }
+.card .delivery, .delivery { margin: 0; color: #4a5568; font-size: 13px; }
+.payment-methods { border: 1px solid #f0ddc6; border-radius: 10px; margin: 12px 0; padding: 10px 14px; }
+.payment-methods legend { font-size: 14px; font-weight: 700; padding: 0 6px; }
+.payment-methods label { margin: 6px 0; }
+@media (max-width: 560px) { .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } .product-img { height: 140px; } .hero h1 { font-size: 26px; } }

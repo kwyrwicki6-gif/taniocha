@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Taniocha — zabawki w dobrych cenach</title>
-<meta name="description" content="Taniocha: zabawki dla dzieci w dobrych cenach. Zamów bez płatności z góry.">
+<title>Taniocha — produkty w dobrych cenach</title>
+<meta name="description" content="Taniocha: produkty w dobrych cenach. Zamów z płatnością BLIK, przelewem albo za pobraniem.">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -17,13 +17,14 @@
 
 <main class="wrap">
   <section class="hero">
-    <h1>Zabawki w dobrych cenach</h1>
-    <p>Wybierz produkty, złóż zamówienie bez płatności z góry. Ceny są orientacyjne —
-       ostateczną cenę, koszt i czas dostawy oraz zasady zwrotu potwierdzimy przed płatnością.</p>
+    <h1>Produkty w dobrych cenach</h1>
+    <p>Wybierz produkty i złóż zamówienie. Płatność BLIK, przelewem albo za pobraniem.
+       Przewidywana dostawa 8–14 dni. Ceny są orientacyjne — ostateczną cenę, koszt dostawy
+       oraz zasady zwrotu potwierdzimy przed płatnością.</p>
   </section>
 
   <section class="toolbar" aria-label="Wyszukiwanie i kategorie">
-    <input id="search" type="search" placeholder="Szukaj zabawki…" aria-label="Szukaj zabawki">
+    <input id="search" type="search" placeholder="Szukaj produktu…" aria-label="Szukaj produktu">
     <div id="categories" class="categories"></div>
   </section>
 
@@ -34,6 +35,7 @@
     <h2>Twój koszyk</h2>
     <div id="cart-items"></div>
     <p class="total">Razem (orientacyjnie, bez dostawy): <strong id="cart-total">0,00 zł</strong></p>
+    <p class="delivery">Przewidywana dostawa: <strong>8–14 dni</strong> (czas orientacyjny, potwierdzany przed płatnością).</p>
 
     <form id="order-form" novalidate>
       <h3>Dane do zamówienia</h3>
@@ -43,6 +45,12 @@
       <label>Adres dostawy <input name="address" required autocomplete="street-address"></label>
       <label>Miejscowość <input name="city" required autocomplete="address-level2"></label>
       <label>Kod pocztowy <input name="postal_code" required placeholder="00-000" autocomplete="postal-code"></label>
+      <fieldset class="payment-methods">
+        <legend>Metoda płatności</legend>
+        <label class="check"><input type="radio" name="payment_method" value="blik" checked> BLIK (kod BLIK / BLIK na telefon)</label>
+        <label class="check"><input type="radio" name="payment_method" value="cod"> Za pobraniem — płacę przy odbiorze</label>
+        <label class="check"><input type="radio" name="payment_method" value="transfer"> Przelew na konto</label>
+      </fieldset>
       <label>Uwagi (opcjonalnie) <textarea name="note" rows="2"></textarea></label>
       <!-- Honeypot przeciw botom: pole ukryte przed ludźmi. -->
       <label class="hp" aria-hidden="true">Strona internetowa <input name="website" tabindex="-1" autocomplete="off"></label>
@@ -52,7 +60,7 @@
         Rozumiem, że cena, dostawa i zwrot zostaną potwierdzone przed płatnością.
       </label>
       <p id="order-error" class="error" role="alert"></p>
-      <button class="primary" type="submit">Zamawiam bez płatności z góry</button>
+      <button class="primary" type="submit">Zamawiam</button>
     </form>
     <p id="order-done" class="done" role="status"></p>
   </section>

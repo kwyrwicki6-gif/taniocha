@@ -48,10 +48,13 @@ function renderProducts() {
   const grid = $('#products');
   grid.innerHTML = state.products.map((p, i) => `
     <article class="card">
-      <div class="tile tile-${i % 4}" aria-hidden="true">${esc(p.name.charAt(0))}</div>
+      ${p.image_url
+        ? `<img class="product-img" src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;tile tile-${i % 4}&quot; aria-hidden=&quot;true&quot;>${esc(p.name.charAt(0))}</div>'">`
+        : `<div class="tile tile-${i % 4}" aria-hidden="true">${esc(p.name.charAt(0))}</div>`}
       <p class="cat">${esc(p.category)}</p>
       <h3>${esc(p.name)}</h3>
       <p class="price">${zl(p.price_grosze)} <small>cena orientacyjna</small></p>
+      <p class="delivery">Przewidywana dostawa: ${esc(p.delivery_label || '8–14 dni')}</p>
       <button type="button" data-add="${esc(p.id)}">Dodaj do koszyka</button>
     </article>`).join('');
   grid.querySelectorAll('[data-add]').forEach((btn) => btn.addEventListener('click', () => {
@@ -113,6 +116,7 @@ $('#order-form').addEventListener('submit', async (event) => {
       address: data.get('address'), city: data.get('city'), postal_code: data.get('postal_code'),
     },
     note: data.get('note'),
+    payment_method: data.get('payment_method') || 'blik',
     website: data.get('website'),
     accept_terms: data.get('accept_terms') === 'on',
     items: [...state.cart.entries()].map(([id, qty]) => ({ id, qty })),
@@ -138,6 +142,7 @@ $('#order-form').addEventListener('submit', async (event) => {
         + (p.blik_phone ? `<li>BLIK na telefon: <strong>${esc(p.blik_phone)}</strong></li>` : '')
         + `<li>Kwota: <strong>${zl(p.amount_grosze)}</strong></li>`
         + `<li>Tytuł przelewu: <strong>${esc(p.title)}</strong></li></ul>`;
+      if (p.method_label) paymentHtml = `<p>Metoda płatności: <strong>${esc(p.method_label)}</strong></p>` + paymentHtml;
     }
     $('#order-done').innerHTML =
       `Zamówienie przyjęte! Numer zamówienia: <strong>${esc(result.number)}</strong>, `
@@ -170,7 +175,8 @@ $('#owner-form').addEventListener('submit', async (event) => {
             + (i.sourceUrl
               ? ` — <a href="${esc(i.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(i.source_label || 'Kup produkt')}</a>`
               : ' — brak linku źródłowego')).join('<br>')}<br>
-          Razem: <strong>${zl(o.total_grosze)}</strong>, marża: ${zl(o.margin_grosze)}
+          Razem: <strong>${zl(o.total_grosze)}</strong>, marża: ${zl(o.margin_grosze)}<br>
+          Płatność: <strong>${esc(o.payment_method_label || o.payment_method || 'nie podano')}</strong>
           ${o.note ? '<br>Uwagi: ' + esc(o.note) : ''}
           <br><label>Powiadomienie o zamówieniu do skopiowania
             <textarea readonly rows="8" style="width:100%">${esc(o.owner_notification || '')}</textarea>
