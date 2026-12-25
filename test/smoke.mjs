@@ -35,8 +35,7 @@ ok('health', res.status === 200);
 
 res = await app(req('/api/products'));
 let data = await res.json();
-ok('katalog ma 94 produkty', data.products.length === 94);
-ok('pierwszy produkt to Kamyk dla Bolka i Patryka za 5000 gr', data.products[0].name === 'Kamyk dla Bolka i Patryka' && data.products[0].price_grosze === 5000);
+ok('katalog ma 93 produkty', data.products.length === 93);
 ok('produkty mają zdjęcia i czas dostawy', data.products.filter((p) => p.image_url).length >= 29
   && data.products.every((p) => p.delivery_label === '8–14 dni' && p.delivery_days_min === 8 && p.delivery_days_max === 14));
 ok('ceny w groszach, najtańsza 966 (9,56 + 0,10)', Math.min(...data.products.map((p) => p.price_grosze)) === 966);
@@ -44,7 +43,7 @@ ok('katalog bez źródła i linków źródłowych', !JSON.stringify(data).toLowe
   && !JSON.stringify(data).includes('sourceUrl')
   && data.products.every((p) => !p.image_url || /^https:\/\/img(-eu)?\.kwcdn\.com\//.test(p.image_url)));
 ok('kategorie obecne', data.categories.includes('Klocki') && data.categories.includes('Dom i kuchnia')
-  && data.categories.includes('Auto') && data.categories.includes('Zwierzęta') && data.categories.length === 13);
+  && data.categories.includes('Auto') && data.categories.includes('Zwierzęta') && data.categories.length === 12);
 
 res = await app(req('/api/products?q=gniotek'));
 data = await res.json();

@@ -1,8 +1,7 @@
-// Katalog Taniochy (94 produkty, 8 kategorii + zabawki startowe + kamyk Krystiana jako pierwszy). Ceny w groszach to ceny końcowe sklepu
+// Katalog Taniochy (93 produkty, 8 kategorii + zabawki startowe). Ceny w groszach to ceny końcowe sklepu
 // (cena źródłowa + 0,10 zł). sourceUrl jest wyłącznie do panelu właściciela:
 // publiczne API musi go usuwać, klient nie widzi źródła ani linków.
 export const PRODUCTS = [
-  { id: 'kamyk-dla-bolka-i-patryka', name: 'Kamyk dla Bolka i Patryka', category: 'Inne', price_grosze: 5000 },
   { id: 'zestaw-szkolny-kubek', name: 'Miniaturowy zestaw szkolny z kubkiem', category: 'Inne zabawki', price_grosze: 1108, sourceUrl: 'https://www.temu.com/pl/goods.html?goods_id=605562083374820' },
   { id: 'zeszyt-lamiglowek', name: 'Zeszyt łamigłówek dla nastolatków', category: 'Puzzle i gry', price_grosze: 1134, sourceUrl: 'https://www.temu.com/pl/goods.html?goods_id=601101281283543' },
   { id: 'gniotek-realistyczny', name: 'Realistyczny gniotek do ściskania', category: 'Pluszaki i gniotki', price_grosze: 1152, sourceUrl: 'https://www.temu.com/pl/goods.html?goods_id=605778492675426' },
