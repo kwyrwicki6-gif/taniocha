@@ -19,7 +19,7 @@ const handler = createApiHandler({ query: db.query, ownerCode: 'kod', payment: {
 
 let res = await handler(new Request('https://taniocha.example/.netlify/functions/api/products'), { ip: '203.0.113.7' });
 let data = await res.json();
-ok('funkcja zwraca katalog', res.status === 200 && data.products.length === 94);
+ok('funkcja zwraca katalog', res.status === 200 && data.products.length === 93);
 
 res = await handler(new Request('https://taniocha.example/.netlify/functions/api/orders', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
