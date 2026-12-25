@@ -1,7 +1,10 @@
 # Taniocha
 
-Sklep z zabawkami po polsku: katalog, wyszukiwarka, kategorie, koszyk
-i formularz zamówienia bez płatności z góry. Klient dostaje numer zamówienia
+Sklep po polsku: katalog 93 produktów z 8 kategorii (dom i kuchnia,
+elektronika, auto, narzędzia, uroda, sport, zwierzęta, zabawki),
+wyszukiwarka, kategorie, zdjęcia produktów, koszyk i formularz zamówienia
+z wyborem płatności: BLIK, za pobraniem albo przelew. Przewidywana
+dostawa 8–14 dni (typowy czas źródła + 2 dni, orientacyjnie). Klient dostaje numer zamówienia
 (TAN-XXXXXX). Ceny w katalogu to ceny końcowe sklepu (źródłowa + 0,10 zł);
 źródło produktów i linki źródłowe nie są widoczne dla klienta — w kodzie
 publicznym nie ma ich wcale, katalog startowy jest w `catalog.mjs`.
@@ -20,7 +23,7 @@ nie dzieją się automatycznie.
 - `netlify/functions/api.mjs` — Netlify Function z API (`/api/*`).
 - `app.mjs` — logika API (handler fetch), wspólna dla Netlify i serwera lokalnego.
 - `db.mjs` — baza: `DATABASE_URL` → Neon/Postgres; brak → lokalny SQLite.
-- `catalog.mjs` — katalog startowy (13 zabawek, ceny w groszach).
+- `catalog.mjs` — katalog (93 produkty, ceny w groszach, zdjęcia, linki źródłowe tylko dla właściciela).
 - `server.mjs` — lokalny serwer (statyki + API).
 - `test/` — testy smoke API i wrappera Netlify (SQLite w pamięci).
 

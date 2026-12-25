@@ -25,6 +25,7 @@ export function schemaSql(kind) {
     note TEXT NOT NULL DEFAULT '',
     items TEXT NOT NULL,
     total_grosze INTEGER NOT NULL,
+    payment_method TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'nowe',
     created_at ${createdAt}
   );`;
@@ -41,6 +42,7 @@ export async function createQuery({ databaseUrl, sqlitePath } = {}) {
     const sql = neon(databaseUrl);
     const query = (text, params = []) => sql.query(text, params);
     await query(schemaSql('postgres'));
+    await query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT ''");
     return { query, kind: 'postgres' };
   }
   const { DatabaseSync } = await import('node:sqlite');
@@ -48,6 +50,7 @@ export async function createQuery({ databaseUrl, sqlitePath } = {}) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(schemaSql('sqlite'));
+  try { db.exec("ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT ''"); } catch { /* kolumna już istnieje */ }
   const query = async (text, params = []) => {
     const stmt = db.prepare(toSqlitePlaceholders(text));
     if (/^\s*(insert|update|delete)/i.test(text)) {
