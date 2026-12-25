@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taniocha — zabawki w dobrych cenach</title>
+<meta name="description" content="Taniocha: zabawki dla dzieci w dobrych cenach. Zamów bez płatności z góry.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="logo" href="/">Taniocha</a>
+    <button id="cart-button" class="cart-button" type="button">Koszyk (<span id="cart-count">0</span>)</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Zabawki w dobrych cenach</h1>
+    <p>Wybierz produkty, złóż zamówienie bez płatności z góry. Ceny są orientacyjne —
+       ostateczną cenę, koszt i czas dostawy oraz zasady zwrotu potwierdzimy przed płatnością.</p>
+  </section>
+
+  <section class="toolbar" aria-label="Wyszukiwanie i kategorie">
+    <input id="search" type="search" placeholder="Szukaj zabawki…" aria-label="Szukaj zabawki">
+    <div id="categories" class="categories"></div>
+  </section>
+
+  <p id="products-status" class="status" role="status"></p>
+  <section id="products" class="grid" aria-label="Produkty"></section>
+
+  <section id="cart" class="panel" hidden>
+    <h2>Twój koszyk</h2>
+    <div id="cart-items"></div>
+    <p class="total">Razem (orientacyjnie, bez dostawy): <strong id="cart-total">0,00 zł</strong></p>
+
+    <form id="order-form" novalidate>
+      <h3>Dane do zamówienia</h3>
+      <label>Imię i nazwisko <input name="name" required autocomplete="name"></label>
+      <label>Telefon <input name="phone" required autocomplete="tel" inputmode="tel"></label>
+      <label>E-mail (opcjonalnie) <input name="email" type="email" autocomplete="email"></label>
+      <label>Adres dostawy <input name="address" required autocomplete="street-address"></label>
+      <label>Miejscowość <input name="city" required autocomplete="address-level2"></label>
+      <label>Kod pocztowy <input name="postal_code" required placeholder="00-000" autocomplete="postal-code"></label>
+      <label>Uwagi (opcjonalnie) <textarea name="note" rows="2"></textarea></label>
+      <!-- Honeypot przeciw botom: pole ukryte przed ludźmi. -->
+      <label class="hp" aria-hidden="true">Strona internetowa <input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="check">
+        <input type="checkbox" name="accept_terms" required>
+        Akceptuję <a href="/regulamin">regulamin</a> i <a href="/prywatnosc">politykę prywatności</a>.
+        Rozumiem, że cena, dostawa i zwrot zostaną potwierdzone przed płatnością.
+      </label>
+      <p id="order-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Zamawiam bez płatności z góry</button>
+    </form>
+    <p id="order-done" class="done" role="status"></p>
+  </section>
+
+  <section class="panel owner">
+    <h2>Panel właściciela</h2>
+    <form id="owner-form">
+      <label>Kod właściciela <input name="code" type="password" autocomplete="off"></label>
+      <button type="submit">Pokaż zamówienia</button>
+    </form>
+    <p id="owner-error" class="error" role="alert"></p>
+    <div id="owner-orders"></div>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <p>Taniocha · <a href="/regulamin">Regulamin</a> · <a href="/prywatnosc">Polityka prywatności</a></p>
+  <p>Ceny orientacyjne, potwierdzane przed płatnością. Płatność i wysyłka nie odbywają się automatycznie.</p>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
